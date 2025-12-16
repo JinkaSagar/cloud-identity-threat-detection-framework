@@ -1,0 +1,14 @@
+// Title: IAM Key Creation Outside Business Hours
+// Description: Flags new Access Key creation events that occur outside approved change windows.
+[cite_start]// Logic Reference: "Detected key creations outside approved change windows" [cite: 7]
+
+CloudAppEvents
+| where ActionType == "CreateAccessKey" or ActionType == "CreateUser"
+| extend DayOfWeek = dayofweek(TimeGenerated)
+| extend HourOfDay = gethour(TimeGenerated)
+
+// Filter: Alert if Saturday (6d) or Sunday (0d) OR outside 8am-6pm window
+| where DayOfWeek in (6d, 0d) or (HourOfDay < 8 or HourOfDay > 18)
+| project TimeGenerated, ActionType, AccountName, IPAddress, UserAgent, DayOfWeek, HourOfDay
+| extend Severity = "High"
+| extend Description = strcat("User ", AccountName, " created a key outside approved change windows.")

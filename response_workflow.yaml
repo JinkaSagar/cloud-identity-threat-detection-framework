@@ -1,0 +1,32 @@
+# Automation Workflow: Suspicious IAM Key Response
+# Description: Workflow to enrich alerts and prompt analysts in Slack.
+# [cite_start]Logic Reference: "Analyst... could disable the key or account right from Slack" [cite: 8, 15]
+
+steps:
+  - name: Ingest Alert
+    action: Parse alert payload (UserARN, SourceIP, GeoLocation, KeyID)
+
+  - name: Enrich Context
+    source: CMDB / HR Database
+    action: 
+      - Fetch User Role (e.g., "Finance Admin")
+      - Check Asset Criticality (e.g., "Production - High Risk")
+
+  - name: Notify Analyst
+    integration: Slack API
+    message: |
+      "⚠️ Alert: Suspicious Key Creation Detected
+      User: {{UserARN}}
+      Location: {{GeoLocation}}
+      Role: {{UserRole}}
+      Time: {{Timestamp}}
+      
+      [Button: Approve / False Positive]
+      [Button: Block Key]"
+
+  - name: Execute Response
+    condition: Analyst clicks "Block Key"
+    actions:
+      - AWS_CLI: aws iam update-access-key --access-key-id {{KeyID}} --status Inactive
+      - Slack_Notify: "✅ Key {{KeyID}} has been disabled."
+      - Ticket_System: Create incident record in Jira/ServiceNow

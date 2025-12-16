@@ -1,0 +1,16 @@
+# Title: AWS Console Impossible Travel Detection
+# Description: Detects successful AWS Console logins from two different locations within a short time frame (Impossible Travel).
+# [cite_start]Logic Reference: "Impossible travel rule compared geo-locations of logins" [cite: 7]
+
+index=aws_cloudtrail eventName=ConsoleLogin status=success
+| iplocation sourceIPAddress
+| streamstats current=f window=1 first(lat) as prev_lat first(lon) as prev_lon first(_time) as prev_time by user_arn
+| where isnotnull(prev_lat) AND isnotnull(prev_lon)
+| eval time_diff = _time - prev_time
+| eval distance_miles = haversine(lat, lon, prev_lat, prev_lon)
+| eval speed_mph = distance_miles / (time_diff / 3600)
+
+# Threshold: Speed > 500 mph and distance > 200 miles
+| where speed_mph > 500 AND distance_miles > 200
+| table _time, user_arn, sourceIPAddress, City, Country, prev_lat, lat, distance_miles, speed_mph
+| rename speed_mph as "Estimated Speed (MPH)", distance_miles as "Distance (Miles)"
